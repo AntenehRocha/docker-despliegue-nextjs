@@ -1,0 +1,6 @@
+.git
+.next
+node_modules
+postgres_data
+.env*
+npm-debug.log*
