@@ -9,6 +9,7 @@ export function BuscadorCocteles() {
   const [cocteles, setCocteles] = useState([]);
 
   const buscarCoctel = async () => {
+    console.log("Botón pulsado");
     fetch(
       `https://www.thecocktaildb.com/api/json/v1/1/search.php?s=${busqueda}`,
     )
