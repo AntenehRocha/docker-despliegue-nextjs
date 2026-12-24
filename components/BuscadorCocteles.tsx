@@ -1,61 +1,78 @@
 "use client";
+
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+
+type Coctel = {
+  idDrink: string;
+  strDrink: string;
+  strDrinkThumb: string;
+};
 
 export function BuscadorCocteles() {
   const [busqueda, setBusqueda] = useState("");
-  const [cocteles, setCocteles] = useState([]);
+  const [cocteles, setCocteles] = useState<Coctel[]>([]);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState("");
+  const [buscado, setBuscado] = useState(false);
 
-  const buscarCoctel = async () => {
-    console.log("Botón pulsado");
-    fetch(
-      `https://www.thecocktaildb.com/api/json/v1/1/search.php?s=${busqueda}`,
-    )
-      .then((response) => response.json())
-      .then((data) => {
-        if (data.drinks) {
-          setCocteles(data.drinks);
-        } else {
-          setCocteles([]);
-        }
-      });
+  const buscarCoctel = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const termino = busqueda.trim();
+    if (!termino || cargando) return;
+
+    setCargando(true);
+    setError("");
+    setBuscado(false);
+    setCocteles([]);
+
+    try {
+      const response = await fetch("/api/cocteles?" + new URLSearchParams({ s: termino }));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo realizar la búsqueda.");
+      setCocteles(Array.isArray(data.drinks) ? data.drinks : []);
+      setBuscado(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo realizar la búsqueda.");
+    } finally {
+      setCargando(false);
+    }
   };
 
-  const nombres = [];
-  const imagenes = [];
-  for (let coctel of cocteles) {
-    nombres.push(coctel.strDrink);
-    imagenes.push(coctel.strDrinkThumb);
-  }
-
-  const listaImagenesJSX = [];
-  for (let cada_imagen of imagenes) {
-    listaImagenesJSX.push(
-      <img
-        key={cada_imagen}
-        src={cada_imagen}
-        alt=""
-        className="w-24 h-24 object-cover rounded-md border shadow-sm"
-      />,
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-4 w-full max-w-lg">
+    <form onSubmit={buscarCoctel} className="flex flex-col gap-4 w-full max-w-lg">
       <Field orientation="horizontal">
         <Input
           type="search"
-          placeholder="Search..."
+          placeholder="Buscar cóctel..."
+          aria-label="Nombre del cóctel"
+          value={busqueda}
+          maxLength={100}
           onChange={(e) => setBusqueda(e.target.value)}
         />
-        <Button onClick={buscarCoctel}>Search</Button>
+        <Button type="submit" disabled={cargando || !busqueda.trim()}>
+          {cargando ? "Buscando..." : "Buscar"}
+        </Button>
       </Field>
-      <p className="text-sm font-medium text-center">{nombres.join(", ")}</p>
+      {error && <p role="alert" className="text-sm text-red-600 text-center">{error}</p>}
+      {buscado && !cocteles.length && (
+        <p role="status" className="text-sm text-center">No se encontraron cócteles.</p>
+      )}
+      <p className="text-sm font-medium text-center" aria-live="polite">
+        {cocteles.map((coctel) => coctel.strDrink).join(", ")}
+      </p>
       <div className="flex flex-row flex-wrap justify-center items-center gap-3">
-        {listaImagenesJSX}
+        {cocteles.map((coctel) => (
+          <img
+            key={coctel.idDrink}
+            src={coctel.strDrinkThumb}
+            alt={coctel.strDrink}
+            className="w-24 h-24 object-cover rounded-md border shadow-sm"
+          />
+        ))}
       </div>
-    </div>
+    </form>
   );
 }
